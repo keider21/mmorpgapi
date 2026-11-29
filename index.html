@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#4f46e5">
+  <title>Mi Agenda</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>📅 Mi Agenda</h1>
+    <p class="sub">Te aviso 2 horas antes y luego cada 5 minutos hasta la hora.</p>
+  </header>
+
+  <main>
+    <section id="permiso" class="card aviso" hidden>
+      <p>Para que te lleguen los avisos, activa las notificaciones.</p>
+      <button id="btnPermiso" type="button">🔔 Activar notificaciones</button>
+    </section>
+
+    <div id="alerta" class="alerta" hidden role="alert">
+      <div>
+        <strong id="alertaTitulo"></strong>
+        <span id="alertaTexto"></span>
+      </div>
+      <button id="btnCerrarAlerta" type="button">Entendido</button>
+    </div>
+
+    <section class="card">
+      <h2>Nuevo evento</h2>
+      <form id="form">
+        <label>¿Qué es?
+          <input id="titulo" required maxlength="80" placeholder="Ej: Reunión con el equipo">
+        </label>
+        <label>Tipo
+          <select id="tipo">
+            <option value="reunion">🤝 Reunión</option>
+            <option value="carrera">🏃 Carrera</option>
+            <option value="cita">🩺 Cita</option>
+            <option value="clase">📚 Clase</option>
+            <option value="otro">📌 Otro</option>
+          </select>
+        </label>
+        <div class="fila">
+          <label>Fecha
+            <input id="fecha" type="date" required>
+          </label>
+          <label>Hora
+            <input id="hora" type="time" required>
+          </label>
+        </div>
+        <label>Notas (opcional)
+          <input id="notas" maxlength="140" placeholder="Lugar, link, qué llevar…">
+        </label>
+        <button type="submit">Agendar</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Próximos</h2>
+      <ul id="lista" class="lista"></ul>
+      <p id="vacio" class="vacio">No tienes nada agendado.</p>
+    </section>
+
+    <p class="nota">
+      Los avisos llegan mientras la app esté abierta (aunque sea en segundo plano).
+      Si vas a cerrarla, pulsa <b>“📆 Al calendario”</b> en el evento: tu calendario
+      del teléfono te avisará igual, aunque la app esté cerrada.
+    </p>
+  </main>
+
+  <template id="tplEvento">
+    <li class="evento">
+      <div class="info">
+        <span class="icono"></span>
+        <div>
+          <strong class="t"></strong>
+          <div class="cuando"></div>
+          <div class="notas"></div>
+          <div class="falta"></div>
+        </div>
+      </div>
+      <div class="acciones">
+        <button type="button" class="ics secundario">📆 Al calendario</button>
+        <button type="button" class="borrar peligro" aria-label="Borrar">🗑️</button>
+      </div>
+    </li>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

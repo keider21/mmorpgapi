@@ -1,0 +1,14 @@
+{
+  "name": "Mi Agenda",
+  "short_name": "Agenda",
+  "description": "Agenda que te avisa 2 horas antes y luego cada 5 minutos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f4f8",
+  "theme_color": "#4f46e5",
+  "lang": "es",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

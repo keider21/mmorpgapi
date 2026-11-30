@@ -15,7 +15,7 @@ La app de Android **avisa aunque esté cerrada** o con el teléfono bloqueado
 2. Descarga **MiAgenda.apk** y ábrelo.
 3. Si Android pregunta, permite *“Instalar apps de origen desconocido”* para tu navegador.
 4. Abre **Mi Agenda** y acepta el permiso de **notificaciones**.
-5. Pulsa **“🔔 Probar un aviso ahora”** para comprobar que te llegan.
+5. Pulsa **“🔔 Probar la alarma ahora”** para comprobar que te llegan.
 
 > Si en tu marca de teléfono (Xiaomi, Samsung, Huawei…) algún aviso no llega:
 > *Ajustes → Aplicaciones → Mi Agenda → Batería → Sin restricciones*.

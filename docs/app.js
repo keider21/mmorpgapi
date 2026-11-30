@@ -21,6 +21,7 @@ let audioCtx = null;
 // el teléfono y avisan aunque la app esté cerrada.
 const NATIVA = window.AgendaNativa || null;
 let firmaSincronizada = null;
+let modoPermiso = 'notif';
 
 // ---------- Almacenamiento ----------
 function cargar() {
@@ -143,7 +144,20 @@ function prepararFormulario() {
 // ---------- Permisos y notificaciones ----------
 function actualizarAvisoPermiso() {
   if (NATIVA) {
-    $('permiso').hidden = NATIVA.notificacionesActivas();
+    let st = { notif: true, pantalla: true };
+    try { st = JSON.parse(NATIVA.estadoPermisos()); } catch { /* versión antigua */ }
+    const texto = $('permiso').querySelector('p');
+    if (!st.notif) {
+      modoPermiso = 'notif';
+      texto.textContent = 'Activa las notificaciones para que suenen las alarmas.';
+      $('btnPermiso').textContent = '🔔 Activar notificaciones';
+    } else if (!st.pantalla) {
+      modoPermiso = 'pantalla';
+      texto.textContent = 'Para que la alarma salga en pantalla completa con el teléfono bloqueado, ' +
+        'activa “Notificaciones de pantalla completa” para Mi Agenda.';
+      $('btnPermiso').textContent = '📱 Permitir pantalla completa';
+    }
+    $('permiso').hidden = st.notif && st.pantalla;
     return;
   }
   const soportado = 'Notification' in window;
@@ -317,7 +331,10 @@ async function iniciar() {
 
   if (NATIVA) {
     document.body.classList.add('nativa');
-    $('btnPermiso').addEventListener('click', () => NATIVA.activarNotificaciones());
+    $('btnPermiso').addEventListener('click', () => {
+      if (modoPermiso === 'pantalla') NATIVA.activarPantallaCompleta();
+      else NATIVA.activarNotificaciones();
+    });
     $('btnProbar').addEventListener('click', () => NATIVA.probar());
     sincronizarNativa(true);
   } else {

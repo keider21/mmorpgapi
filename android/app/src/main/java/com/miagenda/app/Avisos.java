@@ -8,6 +8,9 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Icon;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 
@@ -22,18 +25,44 @@ import java.util.List;
 final class Avisos {
     static final int AVISO_INICIAL_MIN = 120;
     static final int INTERVALO_MIN = 5;
-    static final String CANAL = "avisos_eventos";
+    // Android no deja cambiar el sonido de un canal ya creado: por eso es un canal nuevo.
+    static final String CANAL = "alarma_eventos";
+    private static final String CANAL_VIEJO = "avisos_eventos";
+    /** Cuánto tiempo suena cada alarma si no la detienes. */
+    static final long DURACION_ALARMA_MS = 60_000L;
     private static final long MIN = 60_000L;
 
     private Avisos() {}
 
     static void crearCanal(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.deleteNotificationChannel(CANAL_VIEJO);
+
+        Uri sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (sonido == null) sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        if (sonido == null) sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+
         NotificationChannel canal = new NotificationChannel(
-                CANAL, "Avisos de eventos", NotificationManager.IMPORTANCE_HIGH);
-        canal.setDescription("Te avisa 2 horas antes y luego cada 5 minutos");
+                CANAL, "Alarmas de eventos", NotificationManager.IMPORTANCE_HIGH);
+        canal.setDescription("Suena como alarma 2 horas antes y luego cada 5 minutos");
+        // Sonido de ALARMA: usa el volumen de alarma y suena aunque el móvil esté en silencio.
+        canal.setSound(sonido, new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
         canal.enableVibration(true);
-        canal.setVibrationPattern(new long[]{0, 400, 200, 400, 200, 400});
-        c.getSystemService(NotificationManager.class).createNotificationChannel(canal);
+        canal.setVibrationPattern(new long[]{0, 800, 400, 800, 400, 800});
+        canal.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        canal.setBypassDnd(true);
+        nm.createNotificationChannel(canal);
+    }
+
+    /** Android 14+: permiso para mostrar la alarma a pantalla completa con el móvil bloqueado. */
+    static boolean pantallaCompletaPermitida(Context c) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            return c.getSystemService(NotificationManager.class).canUseFullScreenIntent();
+        }
+        return true;
     }
 
     static boolean notificacionesActivas(Context c) {
@@ -119,6 +148,22 @@ final class Avisos {
 
     static void mostrar(Context c, String titulo, String cuerpo, int idNotificacion) {
         if (!notificacionesActivas(c)) return;
+        crearCanal(c); // por si la app se actualizó y aún no se ha abierto
+
+        // Pantalla de alarma (como la del reloj) cuando el teléfono está bloqueado.
+        Intent alarma = new Intent(c, AlarmaActivity.class)
+                .putExtra(AlarmaActivity.EXTRA_TITULO, titulo)
+                .putExtra(AlarmaActivity.EXTRA_CUERPO, cuerpo)
+                .putExtra(AlarmaActivity.EXTRA_NOTIF, idNotificacion)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        PendingIntent piAlarma = PendingIntent.getActivity(c, idNotificacion, alarma,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        Intent detener = new Intent(c, DetenerReceiver.class)
+                .putExtra(DetenerReceiver.EXTRA_NOTIF, idNotificacion);
+        PendingIntent piDetener = PendingIntent.getBroadcast(c, idNotificacion, detener,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
         Intent abrir = new Intent(c, MainActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, idNotificacion, abrir,
@@ -128,12 +173,19 @@ final class Avisos {
                 .setContentTitle(titulo)
                 .setContentText(cuerpo)
                 .setStyle(new Notification.BigTextStyle().bigText(cuerpo))
-                .setCategory(Notification.CATEGORY_REMINDER)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setColor(0xFF4F46E5)
                 .setContentIntent(pi)
+                .setFullScreenIntent(piAlarma, true)
+                .addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(c, R.drawable.ic_aviso), "⏹ Detener", piDetener).build())
                 .setAutoCancel(true)
                 .setShowWhen(true)
+                .setTimeoutAfter(DURACION_ALARMA_MS)
                 .build();
+        // INSISTENT: el sonido se repite sin parar hasta que la detienes (o pasa 1 minuto).
+        n.flags |= Notification.FLAG_INSISTENT;
         try {
             c.getSystemService(NotificationManager.class).notify(idNotificacion, n);
         } catch (SecurityException ignored) {

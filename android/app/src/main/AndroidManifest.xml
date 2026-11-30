@@ -9,6 +9,8 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Mostrar la alarma a pantalla completa con el teléfono bloqueado -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
         android:allowBackup="true"
@@ -29,8 +31,22 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AlarmaActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/TemaAlarma"
+            android:turnScreenOn="true" />
+
         <receiver
             android:name=".AvisoReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".DetenerReceiver"
             android:exported="false" />
 
         <!-- Vuelve a programar los avisos al reiniciar el teléfono o cambiar la hora -->

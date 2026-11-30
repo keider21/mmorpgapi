@@ -108,9 +108,29 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String estadoPermisos() {
+            return "{\"notif\":" + Avisos.notificacionesActivas(MainActivity.this)
+                    + ",\"pantalla\":" + Avisos.pantallaCompletaPermitida(MainActivity.this) + "}";
+        }
+
+        @JavascriptInterface
+        public void activarPantallaCompleta() {
+            if (Build.VERSION.SDK_INT < 34) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void probar() {
             Avisos.mostrar(MainActivity.this, "🔔 Mi Agenda",
-                    "¡Funciona! Así te llegarán los avisos.", 1);
+                    "¡Funciona! Así sonarán tus alarmas. Pulsa Detener para pararla.", 1);
         }
     }
 }

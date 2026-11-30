@@ -17,6 +17,11 @@ let eventos = cargar();
 let swReg = null;
 let audioCtx = null;
 
+// Dentro de la app Android existe window.AgendaNativa: las alarmas las programa
+// el teléfono y avisan aunque la app esté cerrada.
+const NATIVA = window.AgendaNativa || null;
+let firmaSincronizada = null;
+
 // ---------- Almacenamiento ----------
 function cargar() {
   try {
@@ -33,6 +38,17 @@ function guardar() {
   } catch (e) {
     console.warn('No se pudo guardar', e);
   }
+  sincronizarNativa();
+}
+
+// Envía la lista a Android solo si cambió algo que afecte a las alarmas.
+function sincronizarNativa(forzar = false) {
+  if (!NATIVA) return;
+  const lista = eventos.map(({ id, titulo, tipo, notas, inicio }) => ({ id, titulo, tipo, notas, inicio }));
+  const firma = JSON.stringify(lista);
+  if (!forzar && firma === firmaSincronizada) return;
+  firmaSincronizada = firma;
+  try { NATIVA.sincronizar(firma); } catch (e) { console.warn(e); }
 }
 
 // ---------- Formato ----------
@@ -126,6 +142,10 @@ function prepararFormulario() {
 
 // ---------- Permisos y notificaciones ----------
 function actualizarAvisoPermiso() {
+  if (NATIVA) {
+    $('permiso').hidden = NATIVA.notificacionesActivas();
+    return;
+  }
   const soportado = 'Notification' in window;
   $('permiso').hidden = !soportado || Notification.permission === 'granted';
   if (soportado && Notification.permission === 'denied') {
@@ -135,7 +155,10 @@ function actualizarAvisoPermiso() {
   }
 }
 
+window.actualizarAvisoPermiso = actualizarAvisoPermiso;
+
 async function pedirPermisoSiHaceFalta() {
+  if (NATIVA) return actualizarAvisoPermiso();
   if ('Notification' in window && Notification.permission === 'default') {
     await Notification.requestPermission();
   }
@@ -148,6 +171,7 @@ async function notificar(titulo, cuerpo, tag) {
   $('alertaTexto').textContent = cuerpo;
   $('alerta').hidden = false;
   document.title = '⏰ ' + titulo;
+  if (NATIVA) return; // en Android la notificación (con sonido) la manda el sistema
   sonar();
   if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
 
@@ -291,7 +315,14 @@ async function iniciar() {
   prepararFormulario();
   actualizarAvisoPermiso();
 
-  $('btnPermiso').addEventListener('click', () => { desbloquearAudio(); pedirPermisoSiHaceFalta(); });
+  if (NATIVA) {
+    document.body.classList.add('nativa');
+    $('btnPermiso').addEventListener('click', () => NATIVA.activarNotificaciones());
+    $('btnProbar').addEventListener('click', () => NATIVA.probar());
+    sincronizarNativa(true);
+  } else {
+    $('btnPermiso').addEventListener('click', () => { desbloquearAudio(); pedirPermisoSiHaceFalta(); });
+  }
   $('btnCerrarAlerta').addEventListener('click', () => {
     $('alerta').hidden = true;
     document.title = 'Mi Agenda';

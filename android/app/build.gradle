@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.miagenda.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.miagenda.app'
+        minSdk 26
+        targetSdk 34
+        // En GitHub Actions cada compilación sube el número de versión.
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+
+    // Firma fija para que las actualizaciones se instalen encima sin borrar tus datos.
+    // Es una clave de uso personal (no para Google Play).
+    signingConfigs {
+        propia {
+            storeFile file('miagenda.keystore')
+            storePassword 'miagenda'
+            keyAlias 'miagenda'
+            keyPassword 'miagenda'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.propia
+        }
+        debug {
+            signingConfig signingConfigs.propia
+        }
+    }
+
+    // La interfaz es la misma que la versión web (carpeta docs/).
+    sourceSets {
+        main {
+            assets.srcDirs = ["$rootDir/../docs"]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

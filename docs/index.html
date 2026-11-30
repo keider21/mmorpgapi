@@ -65,7 +65,14 @@
       <p id="vacio" class="vacio">No tienes nada agendado.</p>
     </section>
 
-    <p class="nota">
+    <div class="nota solo-app">
+      <p>Los avisos llegan aunque la app esté cerrada o el teléfono bloqueado.</p>
+      <p>Si algún aviso no te llega, entra en <b>Ajustes → Aplicaciones → Mi Agenda → Batería</b>
+        y elige <b>“Sin restricciones”</b>.</p>
+      <button id="btnProbar" type="button" class="secundario">🔔 Probar un aviso ahora</button>
+    </div>
+
+    <p class="nota solo-web">
       Los avisos llegan mientras la app esté abierta (aunque sea en segundo plano).
       Si vas a cerrarla, pulsa <b>“📆 Al calendario”</b> en el evento: tu calendario
       del teléfono te avisará igual, aunque la app esté cerrada.
@@ -84,7 +91,7 @@
         </div>
       </div>
       <div class="acciones">
-        <button type="button" class="ics secundario">📆 Al calendario</button>
+        <button type="button" class="ics secundario solo-web">📆 Al calendario</button>
         <button type="button" class="borrar peligro" aria-label="Borrar">🗑️</button>
       </div>
     </li>

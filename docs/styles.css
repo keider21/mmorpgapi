@@ -140,3 +140,9 @@ button.peligro {
   margin-bottom: 16px;
 }
 .alerta strong { display: block; }
+
+/* Partes que solo se ven en la web o solo en la app Android */
+.solo-app { display: none; }
+.nativa .solo-app { display: block; }
+.nativa .solo-web { display: none !important; }
+.nota p { margin: 0 0 8px; }

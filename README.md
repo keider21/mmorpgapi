@@ -1,52 +1,64 @@
 # 📅 Mi Agenda
 
-App web sencilla para no olvidarte de nada: agendas una reunión, una carrera, una cita…
+App para no olvidarte de nada: agendas una reunión, una carrera, una cita…
 y te avisa **2 horas antes** y luego **cada 5 minutos** hasta que llegue la hora.
 
-## Cómo usarla
+## 📱 App para Android (recomendada)
 
-1. Abre `index.html` desde un servidor (ver abajo) en el móvil o el ordenador.
-2. Pulsa **🔔 Activar notificaciones**.
-3. Escribe qué es, el tipo, la fecha y la hora → **Agendar**.
-4. Recibirás avisos a: 2 h, 1 h 55, 1 h 50 … 10 min, 5 min y "¡Es ahora!".
+La app de Android **avisa aunque esté cerrada** o con el teléfono bloqueado
+(usa las alarmas del sistema y las vuelve a programar si reinicias el teléfono).
 
-Cada aviso suena, vibra (en móvil), muestra una alerta en la app y una notificación del sistema.
-Los eventos se guardan en tu navegador (no se envían a ningún servidor).
+### Instalarla
 
-### ⚠️ Si cierras la app
+1. En el teléfono, abre la página **Releases** de este repositorio
+   (`https://github.com/keider21/mmorpgapi/releases/latest`).
+2. Descarga **MiAgenda.apk** y ábrelo.
+3. Si Android pregunta, permite *“Instalar apps de origen desconocido”* para tu navegador.
+4. Abre **Mi Agenda** y acepta el permiso de **notificaciones**.
+5. Pulsa **“🔔 Probar un aviso ahora”** para comprobar que te llegan.
 
-Una app web solo puede avisar mientras está abierta (aunque esté en segundo plano).
-Para que te avise **aunque la cierres o apagues la pantalla**, pulsa **📆 Al calendario**
-en el evento: se descarga un archivo `.ics` con los mismos avisos y tu calendario del
-teléfono (Apple Calendar, Outlook…) se encarga de recordártelo.
-*(Google Calendar al importar suele quedarse solo con los primeros 5 avisos.)*
+> Si en tu marca de teléfono (Xiaomi, Samsung, Huawei…) algún aviso no llega:
+> *Ajustes → Aplicaciones → Mi Agenda → Batería → Sin restricciones*.
 
-## Ejecutar en local
+Cada vez que se cambia algo en `android/` o `docs/`, GitHub Actions compila un APK
+nuevo y lo publica en Releases. Al instalarlo encima se conservan tus eventos.
+
+## 🌐 Versión web
+
+La misma interfaz está en `docs/` y funciona en cualquier navegador, pero
+solo avisa mientras la página está abierta. Para publicarla gratis:
+*Settings → Pages → Branch `main` / carpeta `/docs` → Save*.
+
+Probar en local:
 
 ```bash
-python3 -m http.server 8000
-# abre http://localhost:8000
+cd docs && python3 -m http.server 8000   # abre http://localhost:8000
 ```
 
-## Publicarla gratis (GitHub Pages)
+## Estructura
 
-En GitHub: **Settings → Pages → Branch: `main` / root → Save**.
-En un minuto estará en `https://<tu-usuario>.github.io/<repo>/`.
-Ábrela en el móvil y usa *"Añadir a pantalla de inicio"* para tenerla como app.
-
-## Archivos
-
-| Archivo | Para qué |
+| Carpeta / archivo | Qué es |
 |---|---|
-| `index.html` | La interfaz |
-| `styles.css` | Estilos (modo claro/oscuro) |
-| `app.js` | Agenda, avisos y exportar a calendario |
-| `sw.js` | Service worker: notificaciones y uso sin conexión |
-| `manifest.json`, `icon.svg` | Para instalarla como app |
+| `docs/` | Interfaz (HTML/CSS/JS). La usan la web y la app Android |
+| `android/` | Proyecto Android (Java): alarmas, notificaciones, reinicio |
+| `android/app/src/main/java/com/miagenda/app/Avisos.java` | Motor de avisos |
+| `.github/workflows/android.yml` | Compila el APK y lo publica en Releases |
 
-Para cambiar los tiempos, edita al inicio de `app.js`:
+### Cambiar los tiempos de aviso
 
-```js
-const AVISO_INICIAL_MIN = 120; // primer aviso: 2 horas antes
-const INTERVALO_MIN = 5;       // después: cada 5 minutos
+Hay que cambiarlo en dos sitios (web y Android):
+
+- `docs/app.js` → `AVISO_INICIAL_MIN` y `INTERVALO_MIN`
+- `android/app/src/main/java/com/miagenda/app/Avisos.java` → las mismas constantes
+
+### Compilar el APK en tu ordenador
+
+Con Android Studio, o con el SDK de Android instalado:
+
+```bash
+cd android && ./gradlew assembleRelease
+# APK en android/app/build/outputs/apk/release/app-release.apk
 ```
+
+La firma (`android/app/miagenda.keystore`) es una clave de uso personal incluida
+en el repo para que las actualizaciones se instalen encima. No la uses para Google Play.

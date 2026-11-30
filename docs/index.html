@@ -44,14 +44,46 @@
             <option value="otro">📌 Otro</option>
           </select>
         </label>
+        <div class="campo">
+          <span class="etiqueta">Fecha <small>(los números con marca ya tienen citas)</small></span>
+          <div class="calendario">
+            <div class="cal-cab">
+              <button type="button" id="mesAnt" class="cal-nav" aria-label="Mes anterior">‹</button>
+              <strong id="mesTitulo"></strong>
+              <button type="button" id="mesSig" class="cal-nav" aria-label="Mes siguiente">›</button>
+            </div>
+            <div class="cal-semana" aria-hidden="true">
+              <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+            </div>
+            <div id="calDias" class="cal-dias"></div>
+          </div>
+          <input id="fecha" type="hidden">
+        </div>
+
+        <div class="dia-panel">
+          <strong id="diaTitulo"></strong>
+          <ul id="diaLista" class="dia-lista"></ul>
+        </div>
+
         <div class="fila">
-          <label>Fecha
-            <input id="fecha" type="date" required>
-          </label>
           <label>Hora
             <input id="hora" type="time" required>
           </label>
+          <label>Duración
+            <select id="duracion">
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60" selected>1 hora</option>
+              <option value="90">1 h 30 min</option>
+              <option value="120">2 horas</option>
+              <option value="180">3 horas</option>
+              <option value="240">4 horas</option>
+              <option value="480">Todo el día (8 h)</option>
+            </select>
+          </label>
         </div>
+        <div id="choque" class="choque" hidden role="status"></div>
         <label>Notas (opcional)
           <input id="notas" maxlength="140" placeholder="Lugar, link, qué llevar…">
         </label>

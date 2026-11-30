@@ -9,6 +9,8 @@ const CLAVE = 'agenda.eventos.v1';
 const OFFSETS = [];
 for (let m = AVISO_INICIAL_MIN; m >= 0; m -= INTERVALO_MIN) OFFSETS.push(m);
 
+const DURACION_DEF = 60; // minutos, para eventos sin duración guardada
+const MARGEN_MIN = 30;   // avisa si entre dos citas quedan menos de 30 min
 const ICONOS = { reunion: '🤝', carrera: '🏃', cita: '🩺', clase: '📚', otro: '📌' };
 const MIN = 60 * 1000;
 
@@ -72,8 +74,161 @@ function formatoFalta(msRestantes) {
   return 'Faltan ' + partes.join(' ');
 }
 
+// ---------- Utilidades de fecha ----------
+const duracion = (ev) => ev.duracion || DURACION_DEF;
+const fin = (ev) => ev.inicio + duracion(ev) * MIN;
+const dos = (n) => String(n).padStart(2, '0');
+
+function claveDia(fechaOms) {
+  const d = new Date(fechaOms);
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}
+
+function horaCorta(ms) {
+  return new Date(ms).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+}
+
+function rango(ev) {
+  return `${horaCorta(ev.inicio)} – ${horaCorta(fin(ev))}`;
+}
+
+function eventosDelDia(clave) {
+  return eventos.filter((e) => claveDia(e.inicio) === clave).sort((a, b) => a.inicio - b.inicio);
+}
+
+// ---------- Calendario para elegir el día ----------
+const hoy = new Date();
+let mesVisto = { y: hoy.getFullYear(), m: hoy.getMonth() };
+
+function pintarCalendario() {
+  const { y, m } = mesVisto;
+  const titulo = new Date(y, m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
+  $('mesTitulo').textContent = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  $('mesAnt').disabled = y < hoy.getFullYear() || (y === hoy.getFullYear() && m <= hoy.getMonth());
+
+  const porDia = new Map();
+  for (const ev of eventos) {
+    const k = claveDia(ev.inicio);
+    porDia.set(k, (porDia.get(k) || 0) + 1);
+  }
+
+  const claveHoy = claveDia(Date.now());
+  const elegido = $('fecha').value;
+  const huecos = (new Date(y, m, 1).getDay() + 6) % 7; // semana empieza en lunes
+  const diasMes = new Date(y, m + 1, 0).getDate();
+  const cont = $('calDias');
+  cont.replaceChildren();
+
+  for (let i = 0; i < huecos; i++) cont.appendChild(document.createElement('span'));
+  for (let d = 1; d <= diasMes; d++) {
+    const clave = `${y}-${dos(m + 1)}-${dos(d)}`;
+    const n = porDia.get(clave) || 0;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dia';
+    if (clave === claveHoy) b.classList.add('hoy');
+    if (clave === elegido) b.classList.add('sel');
+    b.disabled = clave < claveHoy;
+    const num = document.createElement('span');
+    num.textContent = d;
+    b.appendChild(num);
+    if (n) {
+      const marca = document.createElement('span');
+      marca.className = 'cuenta';
+      marca.textContent = n;
+      b.appendChild(marca);
+      b.classList.add('ocupado');
+    }
+    b.setAttribute('aria-label', `${d}${n ? `, ${n} ${n === 1 ? 'cita' : 'citas'}` : ''}`);
+    b.addEventListener('click', () => elegirDia(clave));
+    cont.appendChild(b);
+  }
+}
+
+function cambiarMes(delta) {
+  const d = new Date(mesVisto.y, mesVisto.m + delta, 1);
+  mesVisto = { y: d.getFullYear(), m: d.getMonth() };
+  pintarCalendario();
+}
+
+function elegirDia(clave) {
+  $('fecha').value = clave;
+  pintarCalendario();
+  pintarDia();
+}
+
+// Lo que el usuario está a punto de agendar (o null si falta la hora).
+function propuesta() {
+  if (!$('fecha').value || !$('hora').value) return null;
+  const [y, mo, d] = $('fecha').value.split('-').map(Number);
+  const [h, mi] = $('hora').value.split(':').map(Number);
+  const inicio = new Date(y, mo - 1, d, h, mi).getTime();
+  if (Number.isNaN(inicio)) return null;
+  return { inicio, duracion: Number($('duracion').value) || DURACION_DEF };
+}
+
+function choquesDe(p) {
+  return eventos.filter((e) => p.inicio < fin(e) && e.inicio < fin(p));
+}
+
+function cercanosDe(p) {
+  const margen = MARGEN_MIN * MIN;
+  return eventos.filter((e) => {
+    if (p.inicio < fin(e) && e.inicio < fin(p)) return false;
+    const hueco = e.inicio >= fin(p) ? e.inicio - fin(p) : p.inicio - fin(e);
+    return hueco < margen;
+  });
+}
+
+// Lista de "ese día" + aviso de choque de horas.
+function pintarDia() {
+  const clave = $('fecha').value;
+  const [y, mo, d] = clave.split('-').map(Number);
+  const nombre = new Date(y, mo - 1, d).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  const delDia = eventosDelDia(clave);
+  $('diaTitulo').textContent = delDia.length
+    ? `El ${nombre} ya tienes:`
+    : `El ${nombre} no tienes nada agendado ✅`;
+
+  const p = propuesta();
+  const choques = p ? choquesDe(p) : [];
+  const cercanos = p ? cercanosDe(p) : [];
+
+  const lista = $('diaLista');
+  lista.replaceChildren();
+  for (const ev of delDia) {
+    const li = document.createElement('li');
+    if (choques.includes(ev)) li.classList.add('choca');
+    else if (cercanos.includes(ev)) li.classList.add('cerca');
+    const h = document.createElement('span');
+    h.className = 'hora';
+    h.textContent = rango(ev);
+    const t = document.createElement('span');
+    t.textContent = `${ICONOS[ev.tipo] || '📌'} ${ev.titulo}`;
+    li.append(h, t);
+    lista.appendChild(li);
+  }
+
+  const caja = $('choque');
+  if (!p) { caja.hidden = true; return; }
+  caja.hidden = false;
+  const nombres = (arr) => arr.map((e) => `“${e.titulo}” (${rango(e)})`).join(', ');
+  if (choques.length) {
+    caja.className = 'choque mal';
+    caja.textContent = `⚠️ Choca con ${nombres(choques)}. Elige otra hora.`;
+  } else if (cercanos.length) {
+    caja.className = 'choque ojo';
+    caja.textContent = `Ojo: queda menos de ${MARGEN_MIN} min de margen con ${nombres(cercanos)}.`;
+  } else {
+    caja.className = 'choque bien';
+    caja.textContent = `✅ De ${horaCorta(p.inicio)} a ${horaCorta(fin(p))} estás libre.`;
+  }
+}
+
 // ---------- Lista ----------
 function pintar() {
+  pintarCalendario();
+  pintarDia();
   const lista = $('lista');
   const tpl = $('tplEvento');
   const ahora = Date.now();
@@ -85,7 +240,7 @@ function pintar() {
     const resta = ev.inicio - ahora;
     nodo.querySelector('.icono').textContent = ICONOS[ev.tipo] || '📌';
     nodo.querySelector('.t').textContent = ev.titulo;
-    nodo.querySelector('.cuando').textContent = formatoFecha(ev.inicio);
+    nodo.querySelector('.cuando').textContent = `${formatoFecha(ev.inicio)} – ${horaCorta(fin(ev))}`;
     nodo.querySelector('.notas').textContent = ev.notas || '';
     nodo.querySelector('.falta').textContent =
       resta < -5 * MIN ? 'Ya pasó' : formatoFalta(resta);
@@ -109,19 +264,26 @@ function borrar(id) {
 
 // ---------- Formulario ----------
 function prepararFormulario() {
-  const ahora = new Date();
-  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * MIN);
-  $('fecha').value = local.toISOString().slice(0, 10);
-  $('fecha').min = local.toISOString().slice(0, 10);
+  $('fecha').value = claveDia(Date.now());
+  $('mesAnt').addEventListener('click', () => cambiarMes(-1));
+  $('mesSig').addEventListener('click', () => cambiarMes(1));
+  for (const id of ['hora', 'duracion']) {
+    $(id).addEventListener('input', pintarDia);
+    $(id).addEventListener('change', pintarDia);
+  }
 
   $('form').addEventListener('submit', (e) => {
     e.preventDefault();
     desbloquearAudio();
-    const [y, mo, d] = $('fecha').value.split('-').map(Number);
-    const [h, mi] = $('hora').value.split(':').map(Number);
-    const inicio = new Date(y, mo - 1, d, h, mi).getTime();
-    if (Number.isNaN(inicio)) return;
+    const p = propuesta();
+    if (!p) return;
+    const { inicio } = p;
     if (inicio < Date.now() - MIN && !confirm('Esa hora ya pasó. ¿Agendar igualmente?')) return;
+    const choques = choquesDe(p);
+    if (choques.length) {
+      const lista = choques.map((e) => `• ${e.titulo} (${rango(e)})`).join('\n');
+      if (!confirm(`A esa hora ya tienes:\n${lista}\n\n¿Agendar igualmente?`)) return;
+    }
 
     eventos.push({
       id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random()),
@@ -129,6 +291,7 @@ function prepararFormulario() {
       tipo: $('tipo').value,
       notas: $('notas').value.trim(),
       inicio,
+      duracion: p.duracion,
       ultimoAviso: null, // minutos-antes del último aviso enviado
     });
     guardar();
@@ -297,7 +460,7 @@ function descargarIcs(ev) {
     `UID:${ev.id}@mi-agenda`,
     `DTSTAMP:${icsFecha(Date.now())}`,
     `DTSTART:${icsFecha(ev.inicio)}`,
-    `DTEND:${icsFecha(ev.inicio + 60 * MIN)}`,
+    `DTEND:${icsFecha(fin(ev))}`,
     `SUMMARY:${icsTexto((ICONOS[ev.tipo] || '') + ' ' + ev.titulo)}`,
   ];
   if (ev.notas) lineas.push(`DESCRIPTION:${icsTexto(ev.notas)}`);
